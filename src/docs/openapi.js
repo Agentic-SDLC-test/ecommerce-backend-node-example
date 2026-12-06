@@ -29,6 +29,7 @@ const openapiSpec = {
     { name: 'Wishlist', description: 'User wishlist' },
     { name: 'Cart', description: 'Server-side cart (optional)' },
     { name: 'Admin', description: 'Admin-only dashboard, users and orders' },
+    { name: 'Reviews', description: 'Verified-purchaser ratings and reviews' },
     { name: 'Uploads', description: 'Image uploads' },
     { name: 'System', description: 'Health and diagnostics' },
   ],
@@ -462,6 +463,84 @@ const openapiSpec = {
           { name: 'status', in: 'query', required: true, schema: { type: 'string', enum: ['pending', 'shipped', 'delivered'] } },
         ],
         responses: { 200: { description: 'Status updated' } },
+      },
+    },
+    '/reviews': {
+      get: {
+        tags: ['Reviews'],
+        summary: 'Aggregate rating and recent reviews for a product (hidden excluded)',
+        parameters: [
+          { name: 'productId', in: 'query', required: true, schema: { type: 'string' } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 20, maximum: 50 } },
+        ],
+        responses: { 200: { description: '{ summary, reviews }' }, 400: { description: 'productId is required' } },
+      },
+    },
+    '/review-eligibility': {
+      get: {
+        tags: ['Reviews'],
+        summary: 'Whether the caller may review a product, and their existing review',
+        security: [{ authToken: [] }],
+        parameters: [{ name: 'productId', in: 'query', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: '{ canReview, reason, myReview }' } },
+      },
+    },
+    '/review': {
+      post: {
+        tags: ['Reviews'],
+        summary: 'Create or edit the caller\'s review (verified purchasers only)',
+        security: [{ authToken: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['productId', 'rating'],
+                properties: {
+                  productId: { type: 'string' },
+                  rating: { type: 'integer', minimum: 1, maximum: 5 },
+                  comment: { type: 'string', maxLength: 500 },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Review updated' },
+          201: { description: 'Review submitted' },
+          400: { description: 'Invalid rating, comment or product' },
+          403: { description: 'You can only review products you have purchased' },
+        },
+      },
+    },
+    '/admin/reviews': {
+      get: {
+        tags: ['Admin'],
+        summary: 'List all reviews including hidden (admin)',
+        security: [{ authToken: [] }],
+        responses: { 200: { description: 'All reviews' } },
+      },
+    },
+    '/admin/review-visibility': {
+      get: {
+        tags: ['Admin'],
+        summary: 'Hide or show a review (admin)',
+        security: [{ authToken: [] }],
+        parameters: [
+          { name: 'id', in: 'query', required: true, schema: { type: 'string' } },
+          { name: 'hidden', in: 'query', required: true, schema: { type: 'string', enum: ['true', 'false'] } },
+        ],
+        responses: { 200: { description: 'Visibility updated' }, 404: { description: 'Review not found' } },
+      },
+    },
+    '/admin/delete-review': {
+      get: {
+        tags: ['Admin'],
+        summary: 'Permanently remove a review (admin)',
+        security: [{ authToken: [] }],
+        parameters: [{ name: 'id', in: 'query', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Review removed' }, 404: { description: 'Review not found' } },
       },
     },
     '/admin/users': {
